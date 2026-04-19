@@ -120,7 +120,12 @@ void Unix_Socket::open(const std::string& socket_name)
   else
     throw File_Error(0, socket_name, "Unix_Socket::3");
 #ifdef __APPLE__
-  local.sun_len = socket_name.size(); //experimental change. Not testing on MacOS known.
+  // SUN_LEN = sizeof(sockaddr_un) - sizeof(sun_path) + strlen(sun_path).
+  // On Darwin this is strlen(path) + 2 (1 byte sun_len + 1 byte sun_family).
+  // The previous value (socket_name.size()) was 2 bytes short, which caused
+  // the AF_UNIX layer to silently drop WRITE_START messages from update_from_dir
+  // to the dispatcher -- queries worked but apply hung forever in select().
+  local.sun_len = SUN_LEN(&local);
 #endif
 
   if (max_num_reading_processes > 0)
